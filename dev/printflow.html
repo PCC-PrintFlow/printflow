@@ -504,6 +504,13 @@
   .cat-switch button.on{background:#2f6f4f;color:#fff;}
   .cat-switch button:not(.on):hover{background:#eef2ef;color:var(--ink);}
   .fair-check{width:20px;height:20px;}
+  .fair-extra{margin-bottom:16px;}
+  .fair-extra-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;}
+  .fair-extra-row .field{margin:0;}
+  .fe-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;}
+  .fe-grid .field{margin:0;}
+  .fe-grid .fe-wide{grid-column:1 / -1;}
+  .fair-contact{margin:10px 0 0;padding:8px 10px;background:#f6faf7;border:1px solid #cfe3d6;border-radius:8px;font-size:13px;line-height:1.5;}
   .fair-tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;background:#fbf0d9;color:#7a4f00;font-size:11px;font-weight:700;}
   .cat-table tr.cat-member-row td{background:#fcfdfc;}
   .cat-member{display:flex;gap:8px;padding-left:14px;}
@@ -1007,6 +1014,15 @@
         </div>
       </div>
     </div>
+    <div class="panel fair-extra">
+      <div class="fair-extra-row">
+        <div class="field"><label for="fairRegFee">Registration fee ($)</label><input id="fairRegFee" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></div>
+        <div class="field"><label for="fairDonation">Donation ($)</label><input id="fairDonation" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></div>
+        <div class="field"><label for="fairCoName">Coordinator name</label><input id="fairCoName" type="text" autocomplete="off"></div>
+        <div class="field"><label for="fairCoEmail">Coordinator e-mail</label><input id="fairCoEmail" type="email" autocomplete="off"></div>
+        <div class="field"><label for="fairCoPhone">Coordinator phone</label><input id="fairCoPhone" type="tel" autocomplete="off"></div>
+      </div>
+    </div>
     <div class="fair-grid">
       <div class="panel fair-tap">
         <div class="fair-log-head">
@@ -1040,6 +1056,7 @@
     <div class="panel">
       <div class="fair-log-head">
         <h2>Past fairs</h2>
+        <button class="btn secondary sm" id="fairAddPastBtn" type="button" title="Enter a fair that's already over (fees, coordinator and, if you like, sales totals)">Add past fair…</button>
         <button class="btn secondary sm" id="fairImportBtn" type="button" title="Add a fair from a sales CSV (from this app or the standalone Craft Fair Sales Tracker)">Import fair CSV…</button>
         <input type="file" id="fairImportInput" accept=".csv,text/csv" multiple hidden>
       </div>
@@ -1330,6 +1347,37 @@
     <div class="modal-actions">
       <button class="btn secondary sm" id="confirmCancel">Cancel</button>
       <button class="btn danger sm" id="confirmOk">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add / edit a past (closed) craft fair -->
+<div class="modal-backdrop no-print" id="fairEditModal" style="display:none;">
+  <div class="modal pm-modal" role="dialog" aria-modal="true" aria-labelledby="feTitle">
+    <h3 id="feTitle">Add past fair</h3>
+    <div class="fe-grid">
+      <div class="field fe-wide"><label for="feName">Craft fair name</label><input id="feName" type="text" autocomplete="off"></div>
+      <div class="field"><label for="feDate">Date of craft fair</label><input id="feDate" type="date"></div>
+      <div class="field"></div>
+      <div class="field"><label for="feReg">Registration fee ($)</label><input id="feReg" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></div>
+      <div class="field"><label for="feDon">Donation ($)</label><input id="feDon" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></div>
+      <div class="field fe-wide"><label for="feCoName">Coordinator name</label><input id="feCoName" type="text" autocomplete="off"></div>
+      <div class="field"><label for="feCoEmail">Coordinator e-mail</label><input id="feCoEmail" type="email" autocomplete="off"></div>
+      <div class="field"><label for="feCoPhone">Coordinator phone</label><input id="feCoPhone" type="tel" autocomplete="off"></div>
+    </div>
+    <div id="feSalesBox">
+      <h4 class="fair-sub" style="margin-top:14px;">Sales totals (optional)</h4>
+      <p class="muted" style="margin:0 0 8px;font-size:13px;">No sale-by-sale log for this fair? Enter what you took in (sales tax included) and it's saved as one lump sale per payment type. Leave blank to record just the fees and contact.</p>
+      <div class="fe-grid">
+        <div class="field"><label for="feCash">Cash collected ($)</label><input id="feCash" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></div>
+        <div class="field"><label for="feVenmo">Venmo collected ($)</label><input id="feVenmo" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></div>
+        <div class="field"><label for="feVenmoFee">Venmo fees paid ($)</label><input id="feVenmoFee" type="number" inputmode="decimal" step="0.01" min="0" placeholder="auto"></div>
+        <div class="field"></div>
+      </div>
+    </div>
+    <div class="modal-actions" style="margin-top:16px;">
+      <button class="btn secondary sm" id="feCancel" type="button">Cancel</button>
+      <button class="btn sm" id="feSave" type="button">Save fair</button>
     </div>
   </div>
 </div>
@@ -1638,6 +1686,8 @@
   if(!fairs || typeof fairs !== "object") fairs = {};
   if(!fairs.current || !Array.isArray(fairs.current.sales)) fairs.current = {name:"", date:"", method:"venmo", sales:[]};
   if(!fairs.current.date) fairs.current.date = todayISO();
+  // Fair costs and coordinator contact are optional, added later: older saved fairs simply don't have them (treated as $0 / blank).
+  if(!fairs.current.contact || typeof fairs.current.contact !== "object") fairs.current.contact = {name:"", email:"", phone:""};
   if(!Array.isArray(fairs.history)) fairs.history = [];
   // Creators: first time, start with the owner's three subscriptions (fees to fill in) and link
   // existing products whose names already start with their ID.
@@ -5915,7 +5965,23 @@
      Log sales at a fair by tapping a Craft Fair Catalog item or a quick price, cash or Venmo.
      Prices include sales tax, which is backed out; Venmo fees are per transaction.
      Closing out a fair saves it to Past Fairs and offers the CSV. */
-  function newFairState(){ return {name:"", date:todayISO(), method:"venmo", sales:[]}; }
+  function newFairState(){ return {name:"", date:todayISO(), method:"venmo", sales:[], regFee:0, donation:0, contact:{name:"", email:"", phone:""}}; }
+  function fairContact(f){ var c = (f && f.contact) || {}; return {name:c.name||"", email:c.email||"", phone:c.phone||""}; }
+  function hasContact(f){ var c = fairContact(f); return !!(c.name || c.email || c.phone); }
+  function moneyIn(v){ var n = parseFloat(v); return n > 0 ? Math.round(n*100)/100 : 0; }
+  // A sale may carry its own fee (lump-sum sales entered for a past fair); otherwise it's worked out from the rates.
+  function saleFee(s, r){
+    if(s.method==="cash") return 0;
+    if(s.fee !== undefined && s.fee !== null && s.fee !== "") return Number(s.fee)||0;
+    return venmoFeeFor(Number(s.price)||0, r);
+  }
+  function fairContactHtml(f){
+    var c = fairContact(f), bits = [];
+    if(c.name) bits.push('<strong>'+escapeHtml(c.name)+'</strong>');
+    if(c.email) bits.push('<a href="mailto:'+escapeHtml(c.email)+'">'+escapeHtml(c.email)+'</a>');
+    if(c.phone) bits.push('<a href="tel:'+escapeHtml(c.phone.replace(/[^\d+]/g,""))+'">'+escapeHtml(c.phone)+'</a>');
+    return bits.length ? '<div class="fair-contact"><span class="muted">Coordinator:</span> '+bits.join(' · ')+'</div>' : '';
+  }
   function fairRates(){
     return {tax: Number(settings.fairTaxRate)||0, vFixed: Number(settings.venmoFixed)||0, vPct: Number(settings.venmoPct)||0};
   }
@@ -5923,7 +5989,7 @@
   function fairTotals(f, r){
     var t = {items:0, gross:0, cash:0, venmo:0, fees:0, taxable:0, tax:0, net:0, catSales:0, catCost:0, catProfit:0, byItem:{}};
     (f.sales||[]).forEach(function(s){
-      var price = Number(s.price)||0, fee = s.method==="cash" ? 0 : venmoFeeFor(price, r);
+      var price = Number(s.price)||0, fee = saleFee(s, r);
       // A sale is one purchase (one Venmo fee). It may hold several items: s.lines = [{productId, name, qty, unit}].
       var lines = (Array.isArray(s.lines) && s.lines.length) ? s.lines : [{productId:s.productId, name:s.name, qty:1, unit:price}];
       t.gross += price;
@@ -5947,6 +6013,10 @@
     t.taxable = t.gross / (1 + r.tax/100);
     t.tax = t.gross - t.taxable;
     t.net = t.gross - t.fees;
+    // Costs of being at the fair (optional on each fair): registration fee and donation
+    t.regFee = Math.max(0, Number(f.regFee)||0); t.donation = Math.max(0, Number(f.donation)||0);
+    t.costs = t.regFee + t.donation;
+    t.netAfterCosts = t.net - t.costs;
     return t;
   }
   function fairTimeText(iso){
@@ -5960,6 +6030,9 @@
     var nameEl = document.getElementById("fairName"), dateEl = document.getElementById("fairDate");
     if(document.activeElement !== nameEl) nameEl.value = f.name || "";
     if(document.activeElement !== dateEl) dateEl.value = f.date || "";
+    [["fairRegFee", f.regFee||""], ["fairDonation", f.donation||""], ["fairCoName", fairContact(f).name], ["fairCoEmail", fairContact(f).email], ["fairCoPhone", fairContact(f).phone]].forEach(function(x){
+      var el = document.getElementById(x[0]); if(document.activeElement !== el) el.value = x[1];
+    });
     document.querySelectorAll("[data-fmethod]").forEach(function(b){
       var on = b.dataset.fmethod === f.method; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
     });
@@ -6052,9 +6125,15 @@
       row("Total collected (tax included)", "$"+money(t.gross), "grand") +
       row("Venmo fees", "$"+money(t.fees), "due") +
       row("Net deposit after fees", "$"+money(t.net), "grand");
+    if(t.costs > 0){
+      if(t.regFee > 0) html += row("Registration fee", "$"+money(t.regFee), "due");
+      if(t.donation > 0) html += row("Donation", "$"+money(t.donation), "due");
+      html += row("Net after fair costs", (t.netAfterCosts<0?"−$":"$")+money(Math.abs(t.netAfterCosts)), "grand");
+    }
     if(withProfit){
       html += '<div class="fl-profit">'+
         row("Est. profit on catalog items", (t.catProfit<0?"−$":"$")+money(Math.abs(t.catProfit)), "profit")+
+        (t.costs > 0 && t.catSales > 0 ? row("Est. profit after fair costs", (t.catProfit-t.costs<0?"−$":"$")+money(Math.abs(t.catProfit-t.costs)), "profit") : "")+
         '<div class="muted fl-sub">'+(t.catSales ? t.catSales+" of "+t.items+" items sold were catalog items with costs (product cost $"+money(t.catCost)+"; tax and Venmo fees taken out). Quick-price sales have no cost info." : "Tap Craft Fair Catalog items (instead of quick prices) to see estimated profit.")+'</div></div>';
     }
     var by = Object.keys(t.byItem).map(function(k){ return t.byItem[k]; }).sort(function(a,b){ return b.count-a.count || b.total-a.total; });
@@ -6106,14 +6185,21 @@
       ["Sales Tax Rate (prices include tax)", r.tax + "%"],
       ["Venmo Fee", "$" + money(r.vFixed) + " + " + r.vPct + "%"]
     ];
+    if(t.regFee > 0) rows.push(["Registration Fee", money(t.regFee)]);
+    if(t.donation > 0) rows.push(["Donation", money(t.donation)]);
+    var co = fairContact(f);
+    if(co.name) rows.push(["Coordinator Name", co.name]);
+    if(co.email) rows.push(["Coordinator Email", co.email]);
+    if(co.phone) rows.push(["Coordinator Phone", co.phone]);
     if(closedAt) rows.push(["Closed Out", new Date(closedAt).toLocaleString()]);
     rows.push([], ["Sale #", "Time", "Method", "Item", "Price (tax included)", "Venmo Fee"]);
     (f.sales||[]).forEach(function(s, i){
-      rows.push([i+1, new Date(s.time).toLocaleString(), s.method==="cash"?"Cash":"Venmo", s.name || "Quick price", money(s.price), money(s.method==="cash"?0:venmoFeeFor(s.price, r))]);
+      rows.push([i+1, new Date(s.time).toLocaleString(), s.method==="cash"?"Cash":"Venmo", s.name || "Quick price", money(s.price), money(saleFee(s, r))]);
     });
     rows.push([], ["Total Items Sold", t.items], ["Cash Collected", money(t.cash)], ["Venmo Collected", money(t.venmo)],
       ["Taxable Sales", money(t.taxable)], ["Sales Tax Due", money(t.tax)], ["Total Collected (tax included)", money(t.gross)],
       ["Total Venmo Fees", money(t.fees)], ["Net Deposit After Fees", money(t.net)]);
+    if(t.costs > 0) rows.push(["Total Registration + Donation", money(t.costs)], ["Net After Fair Costs", money(t.netAfterCosts)]);
     return rows.map(function(rw){ return rw.map(function(c){
       var s = String(c); if(/[",\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"'; return s;
     }).join(","); }).join("\n");
@@ -6130,7 +6216,7 @@
   function fairSalesPdfDoc(f, r, closedAt){
     var t = fairTotals(f, r);
     var rows = (f.sales||[]).map(function(s, i){
-      return [String(i+1), fairTimeText(s.time), s.name || "Quick price", s.method==="cash"?"Cash":"Venmo", "$"+money(s.price), s.method==="cash" ? "" : "$"+money(venmoFeeFor(s.price, r))];
+      return [String(i+1), fairTimeText(s.time), s.name || "Quick price", s.method==="cash"?"Cash":"Venmo", "$"+money(s.price), s.method==="cash" ? "" : "$"+money(saleFee(s, r))];
     });
     if(!rows.length) rows.push(["", "", "No sales logged", "", "", ""]);
     var by = Object.keys(t.byItem).map(function(k){ return t.byItem[k]; }).sort(function(a,b){ return b.count-a.count || b.total-a.total; });
@@ -6139,12 +6225,14 @@
     return {
       filename: "craft-fair-" + fairSlug(f) + "-" + (f.date || todayISO()) + ".pdf",
       title: "Craft Fair Sales - " + (f.name || "Craft Fair"), heading: "CRAFT FAIR SALES",
-      meta: [["Fair", f.name || "Craft Fair"], ["Date", fmtDate(f.date)], ["Status", closedAt ? "Closed " + fmtDate(closedAt.slice(0,10)) : "Open"]],
+      meta: [["Fair", f.name || "Craft Fair"], ["Date", fmtDate(f.date)], ["Status", closedAt ? "Closed " + fmtDate(closedAt.slice(0,10)) : "Open"]]
+        .concat(hasContact(f) ? [["Coordinator", [fairContact(f).name, fairContact(f).email, fairContact(f).phone].filter(Boolean).join(" | ")]] : []),
       columns: [{label:"#", w:0.06}, {label:"Time", w:0.13}, {label:"Item", w:0.37}, {label:"Method", w:0.12}, {label:"Price", w:0.16, align:"right"}, {label:"Venmo Fee", w:0.16, align:"right"}],
       rows: rows,
       totals: [["Items sold", String(t.items)], ["Cash collected", "$"+money(t.cash)], ["Venmo collected", "$"+money(t.venmo)],
                ["Taxable sales", "$"+money(t.taxable)], ["Sales tax due", "$"+money(t.tax)], ["Total collected", "$"+money(t.gross), true],
-               ["Venmo fees", "$"+money(t.fees)], ["Net deposit", "$"+money(t.net), true]],
+               ["Venmo fees", "$"+money(t.fees)], ["Net deposit", "$"+money(t.net), true]]
+        .concat(t.costs > 0 ? [["Registration fee", "$"+money(t.regFee)], ["Donation", "$"+money(t.donation)], ["Net after fair costs", (t.netAfterCosts<0?"-$":"$")+money(Math.abs(t.netAfterCosts)), true]] : []),
       notes: notes, footer: settings.bizName || "", contLabel: "Craft Fair Sales (continued)"
     };
   }
@@ -6156,22 +6244,26 @@
     var html = '<div class="ofg-scroll"><table class="fair-hist"><thead><tr><th>Date</th><th>Fair</th><th class="num">Items</th><th class="num">Collected</th><th class="num">Tax due</th><th class="num">Venmo fees</th><th class="num">Net deposit</th><th></th></tr></thead><tbody>';
     list.forEach(function(h){
       var t = fairTotals(h, h.rates || fairRates());
-      html += '<tr><td style="white-space:nowrap;">'+fmtDate(h.date)+'</td><td><strong>'+escapeHtml(h.name || "Craft Fair")+'</strong>'+(h.importedAt ? '<div class="muted" style="font-size:12px;">Imported from CSV</div>' : '')+'</td>'+
+      html += '<tr><td style="white-space:nowrap;">'+fmtDate(h.date)+'</td><td><strong>'+escapeHtml(h.name || "Craft Fair")+'</strong>'+(h.importedAt ? '<div class="muted" style="font-size:12px;">Imported from CSV</div>' : (h.addedManually ? '<div class="muted" style="font-size:12px;">Added by hand</div>' : ''))+'</td>'+
         '<td class="num">'+t.items+'</td><td class="num">$'+money(t.gross)+'</td><td class="num">$'+money(t.tax)+'</td><td class="num">$'+money(t.fees)+'</td><td class="num"><strong>$'+money(t.net)+'</strong></td>'+
         '<td><div class="row-actions" style="margin:0;flex-wrap:nowrap;gap:4px;justify-content:flex-end;">'+
           '<button class="btn ghost sm" data-fhview="'+h.id+'" aria-expanded="false">Details</button>'+
+          '<button class="btn ghost sm" data-fhedit="'+h.id+'" title="Edit fees, coordinator contact and details">Edit</button>'+
           '<button class="btn ghost sm" data-fhcsv="'+h.id+'">CSV</button>'+
           '<button class="btn ghost sm" data-fhpdf="'+h.id+'">PDF</button>'+
           (canReopen ? '<button class="btn ghost sm" data-fhreopen="'+h.id+'" title="Make this the current fair again (to fix or add sales)">Reopen</button>' : '')+
           '<button class="icon-btn" data-fhdel="'+h.id+'" title="Delete">✕</button>'+
         '</div></td></tr>'+
-        '<tr class="fair-hist-detail" id="fhd-'+h.id+'" style="display:none;"><td colspan="8"><div class="fair-hist-box">'+fairTotalsHtml(t, h.rates || fairRates(), true)+'</div></td></tr>';
+        '<tr class="fair-hist-detail" id="fhd-'+h.id+'" style="display:none;"><td colspan="8"><div class="fair-hist-box">'+fairTotalsHtml(t, h.rates || fairRates(), true)+fairContactHtml(h)+'</div></td></tr>';
     });
     wrap.innerHTML = html + '</tbody></table></div>';
     var find = function(id){ return fairs.history.find(function(x){ return x.id===id; }); };
     wrap.querySelectorAll("[data-fhview]").forEach(function(b){ b.addEventListener("click", function(){
       var row = document.getElementById("fhd-"+b.dataset.fhview), open = row.style.display === "none";
       row.style.display = open ? "" : "none"; b.setAttribute("aria-expanded", open ? "true" : "false"); b.textContent = open ? "Hide" : "Details";
+    }); });
+    wrap.querySelectorAll("[data-fhedit]").forEach(function(b){ b.addEventListener("click", function(){
+      var h = find(b.dataset.fhedit); if(h) openFairEdit(h);
     }); });
     wrap.querySelectorAll("[data-fhcsv]").forEach(function(b){ b.addEventListener("click", function(){
       var h = find(b.dataset.fhcsv); if(h) saveFairFile(fairCsvName(h), fairCsv(h, h.rates || fairRates(), h.closedAt), "CSV saved.");
@@ -6183,7 +6275,7 @@
       var h = find(b.dataset.fhreopen); if(!h) return;
       askConfirm("Reopen "+(h.name||"this fair")+"?", "It becomes the current fair again so you can fix or add sales, and it's taken out of Past Fairs until you close it out again.", function(){
         fairs.history = fairs.history.filter(function(x){ return x.id!==h.id; });
-        fairs.current = {name:h.name, date:h.date, method:h.method || "venmo", sales:h.sales || []};
+        fairs.current = {name:h.name, date:h.date, method:h.method || "venmo", sales:h.sales || [], regFee:Number(h.regFee)||0, donation:Number(h.donation)||0, contact:fairContact(h)};
         saveFairs(); renderFairs(); toast("Reopened "+(h.name||"the fair")+".");
       }, "Reopen");
     }); });
@@ -6223,6 +6315,13 @@
     });
     document.getElementById("fairName").addEventListener("input", function(){ fairs.current.name = this.value; saveFairs(); });
     document.getElementById("fairDate").addEventListener("input", function(){ fairs.current.date = this.value; saveFairs(); });
+    document.getElementById("fairRegFee").addEventListener("input", function(){ fairs.current.regFee = moneyIn(this.value); saveFairs(); renderFairTotals(); });
+    document.getElementById("fairDonation").addEventListener("input", function(){ fairs.current.donation = moneyIn(this.value); saveFairs(); renderFairTotals(); });
+    [["fairCoName","name"],["fairCoEmail","email"],["fairCoPhone","phone"]].forEach(function(x){
+      document.getElementById(x[0]).addEventListener("input", function(){
+        fairs.current.contact = fairContact(fairs.current); fairs.current.contact[x[1]] = this.value; saveFairs();
+      });
+    });
     document.getElementById("fairCsvBtn").addEventListener("click", function(){
       saveFairFile(fairCsvName(fairs.current), fairCsv(fairs.current, fairRates()), "CSV saved.");
     });
@@ -6244,7 +6343,7 @@
         return;
       }
       askConfirm("Close out "+(f.name || "this fair")+"?", "Its "+f.sales.length+" sales are saved to Past Fairs and a new, empty fair is started. You'll be offered the CSV for your records.", function(){
-        var rec = {id:uid(), name:f.name, date:f.date || todayISO(), method:f.method, sales:f.sales, rates:fairRates(), closedAt:new Date().toISOString()};
+        var rec = {id:uid(), name:f.name, date:f.date || todayISO(), method:f.method, sales:f.sales, rates:fairRates(), closedAt:new Date().toISOString(), regFee:Number(f.regFee)||0, donation:Number(f.donation)||0, contact:fairContact(f)};
         fairs.history.push(rec);
         fairs.current = newFairState();
         saveFairs(); renderFairs();
@@ -6255,6 +6354,52 @@
     renderFairs();
   })();
 
+
+  /* ---- Add a past (already closed) fair by hand, or edit one's fees / coordinator contact ---- */
+  var feEditing = null;   // the past-fair record being edited, or null when adding a new one
+  function feEl(id){ return document.getElementById(id); }
+  function openFairEdit(h){
+    feEditing = h || null;
+    feEl("feTitle").textContent = h ? "Edit past fair" : "Add past fair";
+    feEl("feSave").textContent = h ? "Save changes" : "Save fair";
+    feEl("feName").value = h ? (h.name || "") : "";
+    feEl("feDate").value = h ? (h.date || "") : "";
+    feEl("feReg").value = h && h.regFee ? h.regFee : "";
+    feEl("feDon").value = h && h.donation ? h.donation : "";
+    var c = fairContact(h);
+    feEl("feCoName").value = c.name; feEl("feCoEmail").value = c.email; feEl("feCoPhone").value = c.phone;
+    ["feCash","feVenmo","feVenmoFee"].forEach(function(id){ feEl(id).value = ""; });
+    feEl("feSalesBox").style.display = h ? "none" : "";   // sales of an existing fair are edited by reopening it
+    feEl("fairEditModal").style.display = "flex";
+    feEl("feName").focus();
+  }
+  function closeFairEdit(){ feEl("fairEditModal").style.display = "none"; feEditing = null; }
+  feEl("fairAddPastBtn").addEventListener("click", function(){ openFairEdit(null); });
+  feEl("feCancel").addEventListener("click", closeFairEdit);
+  feEl("feSave").addEventListener("click", function(){
+    var name = feEl("feName").value.trim(), date = feEl("feDate").value;
+    if(!name){ toast("Enter the craft fair name."); feEl("feName").focus(); return; }
+    if(!date){ toast("Enter the date of the craft fair."); feEl("feDate").focus(); return; }
+    var fields = {name:name, date:date, regFee:moneyIn(feEl("feReg").value), donation:moneyIn(feEl("feDon").value),
+      contact:{name:feEl("feCoName").value.trim(), email:feEl("feCoEmail").value.trim(), phone:feEl("feCoPhone").value.trim()}};
+    if(feEditing){
+      Object.keys(fields).forEach(function(k){ feEditing[k] = fields[k]; });
+      saveFairs(); renderFairHistory(); closeFairEdit(); toast("Fair updated.");
+      return;
+    }
+    var r = fairRates(), when = new Date(date+"T12:00:00").toISOString(), sales = [];
+    var cash = moneyIn(feEl("feCash").value), venmo = moneyIn(feEl("feVenmo").value), vfee = feEl("feVenmoFee").value;
+    if(cash > 0) sales.push({id:uid(), price:cash, time:when, method:"cash", productId:"", name:"Cash sales (total)"});
+    if(venmo > 0){
+      var vs = {id:uid(), price:venmo, time:when, method:"venmo", productId:"", name:"Venmo sales (total)"};
+      if(String(vfee).trim() !== "") vs.fee = moneyIn(vfee);   // actual fees paid; otherwise worked out from the Venmo rates
+      sales.push(vs);
+    }
+    var rec = {id:uid(), method:"venmo", sales:sales, rates:r, closedAt:when, addedManually:true};
+    Object.keys(fields).forEach(function(k){ rec[k] = fields[k]; });
+    fairs.history.push(rec); saveFairs(); renderFairHistory(); closeFairEdit();
+    toast("Added "+name+" to Past fairs.");
+  });
 
   /* ---- Import a fair from a sales CSV (standalone tracker or this app's own export) ---- */
   function parseCsvText(text){
@@ -6324,7 +6469,9 @@
     if(!sales.length) throw new Error("No sales were found in the CSV.");
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) date = sales[0].time.slice(0,10);
     var closed = sales.reduce(function(m, x){ return x.time > m ? x.time : m; }, sales[0].time);
-    return {id:uid(), name:name || "Craft Fair", date:date, method:"venmo", sales:sales, rates:rates, closedAt:closed, importedAt:new Date().toISOString()};
+    return {id:uid(), name:name || "Craft Fair", date:date, method:"venmo", sales:sales, rates:rates, closedAt:closed, importedAt:new Date().toISOString(),
+      regFee:moneyIn(metaVal(/^registration fee/).replace(/[$,]/g,"")), donation:moneyIn(metaVal(/^donation$/).replace(/[$,]/g,"")),
+      contact:{name:metaVal(/^coordinator name/), email:metaVal(/^coordinator email/), phone:metaVal(/^coordinator phone/)}};
   }
   document.getElementById("fairImportBtn").addEventListener("click", function(){ document.getElementById("fairImportInput").click(); });
   document.getElementById("fairImportInput").addEventListener("change", function(e){

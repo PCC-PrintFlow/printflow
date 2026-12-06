@@ -74,7 +74,7 @@ The owner now works in the **installed app**. The Claude artifact is a preview/t
 - **Product fields:** `catalog` ("business" / "fair" / "both"), `notes`, `creatorId`, `perPrint`, `makesPurge`, `purgePerBlock`, `bom`, `isKit`, `kitItems`, `printHours`, `laborMin`, `extraCost`, `custPart`.
 - **Settings:** `machineRate` 0.30, `laborRate` 20, `targetMargin`, `purgeBlockPrice` 5, `fairTaxRate` 7, `venmoFixed` 0.09, `venmoPct` 2.29, .
 - **Catalog helpers:** `isFair`, `isBusiness`, `inCatView`, `catalogKitGroups`, `groupedProductOptionsHtml`, `defaultFilament()`.
-- **Fairs:** `fairs = {current:{name,date,method,sales:[{id,price,time,method,productId,name}]}, history:[… + rates, closedAt, importedAt?]}`. Functions: `fairTotals`, `fairCsv`, `fairSalesPdfDoc`, `saveFairFile`, `parseFairCsv`.
+- **Fairs:** `fairs = {current:{name,date,method,sales:[{id,price,time,method,productId,name,fee?}], regFee?, donation?, contact?:{name,email,phone}}, history:[… + rates, closedAt, importedAt?, addedManually?]}`. `regFee`, `donation`, `contact` and a sale's `fee` are optional (older data lacks them = $0 / blank; no migration needed). Functions: `fairTotals`, `fairCsv`, `fairSalesPdfDoc`, `saveFairFile`, `parseFairCsv`.
 - **Creators:** each is `{id, name, shortId, billing, fee, url, notes, active}`. Functions: `creatorCost`, `creatorSales12`, `withCreatorPrefix`, `stripCreatorPrefix`, `nameHasCreatorPrefix`, `validShortId`.
 - **Sync:**
   - API: GitHub Contents API on `printflow-data.json` (GET with `application/vnd.github+json` for the sha, `application/vnd.github.raw+json` for the content; PUT with base64 UTF-8 and the sha).
@@ -137,6 +137,8 @@ The owner now works in the **installed app**. The Claude artifact is a preview/t
 - **Past fairs:** Details, CSV, PDF, Reopen and ✕.
   - **Import fair CSV…** takes tracker or PrintFlow CSVs (several at once). It keeps times, methods and rates, matches items by name, and marks fairs "Imported from CSV".
   - Deer Ridge (2026-10-24): 27 sales, $432.00 collected, $28.26 tax, $8.20 fees, $423.80 net (verified).
+- **Fair costs and coordinator (2026-12-05):** under the top bar, **Registration fee**, **Donation**, and coordinator **Name / e-mail / phone** (saved with the fair, carried through Close Out and Reopen). Totals show the fees and **Net after fair costs** (net deposit minus registration and donation) when either is set. CSV/PDF include them; CSV import reads them back. Test: `test_fairfees.py`.
+- **Add past fair… / Edit (2026-12-05):** Past fairs → **Add past fair…** enters an already-closed fair by hand (name, date, fees, coordinator, optional cash/Venmo totals saved as one lump sale each; Venmo fees default to the rates unless entered). **Edit** on a past fair changes its name, date, fees and coordinator (sales are edited via Reopen).
 - **Settings → Craft Fairs:** tax 7% (Indiana), Venmo $0.09 and 2.29%.
 - **Files:** CSV `pa-chuck-creations-<fair>-<date>-sales.csv` (tracker format + Item column); PDF `craft-fair-<fair>-<date>.pdf`.
 
