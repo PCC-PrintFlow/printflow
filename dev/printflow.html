@@ -926,7 +926,10 @@
     <div class="panel" id="mainCatPanel">
       <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px;">
         <h2 style="margin:0;" id="catPanelTitle">Product Catalog</h2>
-        <button class="btn secondary sm" id="printCatalogBtn" type="button">Preview &amp; Print Catalog</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn secondary sm" id="pdfCatalogCostBtn" type="button" title="Internal copy of this catalog with cost, profit and margin for each item. Not for customers.">Save PDF with Costs &amp; Margins</button>
+          <button class="btn secondary sm" id="printCatalogBtn" type="button">Preview &amp; Print Catalog</button>
+        </div>
       </div>
       <p class="muted" id="catPanelIntro" style="display:none;"></p>
       <p class="muted">Each product's cost comes from its Bill of Materials plus print time and hands-on time (click Edit). Margin = profit ÷ price. Materials are managed on the <button type="button" class="linkish" id="goMaterialsBtn">Materials tab</button>.</p>
@@ -3214,6 +3217,82 @@
       contLabel: "Product Catalog (continued)"
     };
   }
+  // Internal PDF of the catalog being viewed, with cost, profit and margin per item (never for customers).
+  function catalogCostPdfDoc(mode){
+    var fair = mode === "fair";
+    var kg = catalogKitGroups(fair ? isFair : isBusiness);
+    var t = Number(settings.targetMargin)||0;
+    var all = kg.loose.slice();
+    kg.groups.forEach(function(gr){ all.push(gr.kit); gr.members.forEach(function(mb){ all.push(mb.p); }); });
+    var anyPurge = all.some(function(p){ var c = productCost(p); return c.hasData && c.purgeAll > 0 && p.price > 0; });
+    var counts = {withCost:0, noCost:0, low:0, loss:0};
+    all.forEach(function(p){
+      var c = productCost(p);
+      if(!c.hasData){ counts.noCost++; return; }
+      counts.withCost++;
+      var cls = marginClass(marginPct(p.price, c.total));
+      if(cls==="loss") counts.loss++; else if(cls==="low") counts.low++;
+    });
+    var COL = {loss:"#b42318", low:"#b45309", ok:"#245a3f"};
+    function marginText(m){ return m===null ? "-" : m.toFixed(1) + "%"; }
+    function costCells(p, bold){
+      var c = productCost(p), price = Number(p.price)||0;
+      var sz = bold ? 9.5 : 9;
+      if(!c.hasData) return [[{text:"no costs", italic:true, color:"#5b6168", size:8}], "$"+money(price), "-", "-"].concat(anyPurge ? ["-"] : []);
+      var m = marginPct(price, c.total), cls = marginClass(m);
+      var cells = [
+        "$"+money(c.total),
+        [{text:"$"+money(price), bold:bold, size:sz}],
+        price > 0 ? "$"+money(price - c.total) : "-",
+        [{text:marginText(m), bold:true, size:sz, color: COL[cls] || "#1f2328"}]
+      ];
+      if(anyPurge){
+        if(c.purgeAll > 0 && price > 0){
+          var m2 = marginPct(price, c.noPurgeTotal), cls2 = marginClass(m2);
+          cells.push([{text:marginText(m2), size:8.5, color: COL[cls2] || "#1f2328"}]);
+        } else cells.push("-");
+      }
+      return cells;
+    }
+    function row(p, kind, qty){
+      var name;
+      if(kind==="kit") name = [{text:p.name + "   KIT", bold:true, size:9.5}];
+      else if(kind==="member") name = [{text:"- "+p.name+(qty?"  ("+qty+" per kit)":""), indent:14}];
+      else name = p.name;
+      var cells = [name, p.part||""].concat(costCells(p, kind==="kit"));
+      return kind==="kit" ? {fill:"#f3f7f4", cells:cells} : cells;
+    }
+    var rows = [];
+    kg.groups.forEach(function(gr){
+      rows.push(row(gr.kit, "kit"));
+      gr.members.forEach(function(mb){ rows.push(row(mb.p, "member", mb.qty)); });
+    });
+    if(kg.groups.length && kg.loose.length){
+      var blank = [[{text:"INDIVIDUAL PRODUCTS", bold:true, size:7.5, color:"#5b6168"}], "", "", "", "", ""];
+      if(anyPurge) blank.push("");
+      rows.push(blank);
+    }
+    kg.loose.forEach(function(p){ rows.push(row(p, "")); });
+    var columns = anyPurge
+      ? [{label:"Product", w:0.31}, {label:"Part #", w:0.12}, {label:"Cost", w:0.11, align:"right"}, {label:"Price", w:0.11, align:"right"}, {label:"Profit", w:0.11, align:"right"}, {label:"Margin", w:0.11, align:"right"}, {label:"Margin if block doesn't sell", w:0.13, align:"right"}]
+      : [{label:"Product", w:0.38}, {label:"Part #", w:0.16}, {label:"Cost", w:0.12, align:"right"}, {label:"Price", w:0.12, align:"right"}, {label:"Profit", w:0.11, align:"right"}, {label:"Margin", w:0.11, align:"right"}];
+    var notes = ["Cost = materials + machine time + hands-on time + other costs, net of any purge block credit. Margin = profit / price."];
+    if(anyPurge) notes.push("\"Margin if block doesn't sell\" leaves out the purge block credit.");
+    if(counts.loss) notes.push(counts.loss + " item" + (counts.loss===1?" is":"s are") + " priced below cost.");
+    if(t > 0 && counts.low) notes.push(counts.low + " item" + (counts.low===1?" is":"s are") + " below the " + t + "% target margin.");
+    if(counts.noCost) notes.push(counts.noCost + " item" + (counts.noCost===1?" has":"s have") + " no costs entered yet.");
+    var nm = fair ? "Craft Fair Catalog" : "Product Catalog";
+    return {
+      filename: (fair ? "craft-fair-catalog" : "product-catalog") + "-costs-margins-" + todayISO() + ".pdf",
+      title: nm + " - Costs and Margins - " + (settings.bizName || ""),
+      heading: (fair ? "CRAFT FAIR CATALOG" : "PRODUCT CATALOG"),
+      meta: [["Costs & margins", "INTERNAL - not for customers"], ["As of", fmtDate(todayISO())]].concat(t > 0 ? [["Target margin", t + "%"]] : []),
+      columns: columns,
+      rows: rows, totals: [], notes: notes.join("\n"),
+      footer: (settings.bizName || "") + " - internal use only",
+      contLabel: nm + " - costs and margins (continued)"
+    };
+  }
   function fairPdfDoc(){
     var kg = catalogKitGroups(isFair), rows = [];
     kg.groups.forEach(function(gr){
@@ -3263,6 +3342,10 @@
   });
   document.getElementById("pdfCatalogNowBtn").addEventListener("click", function(){
     savePdf(catalogPdfDoc(catPrintMode), this);
+  });
+  document.getElementById("pdfCatalogCostBtn").addEventListener("click", function(){
+    if(!catalog.some(inCatView)){ toast("Add items to this catalog first."); return; }
+    savePdf(catalogCostPdfDoc(catView), this);
   });
 
   document.getElementById("printNowBtn").addEventListener("click", function(){

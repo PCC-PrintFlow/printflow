@@ -145,6 +145,7 @@ The owner now works in the **installed app**. The Claude artifact is a preview/t
 ### Two catalogs
 - **Product Catalog** = items sold mostly to businesses; **Craft Fair Catalog** = fair items. `catalog: "business" | "fair" | "both"`.
 - A switch at the top of the section. Each view has its own intro, margin summary, add form, kit-grouped list and print/PDF.
+- **Save PDF with Costs & Margins (2026-12-05):** button beside Preview & Print Catalog, in either catalog view. Makes an internal PDF (marked "INTERNAL - not for customers") with Cost, Price, Profit and Margin per item, kit-grouped, margins colored against the target; adds a "Margin if block doesn't sell" column when any item has a purge credit. Builder: `catalogCostPdfDoc(mode)`; files `product-catalog-costs-margins-<date>.pdf` / `craft-fair-catalog-costs-margins-<date>.pdf`. No new stored data. Test: `test_catcost.py` (needs `pdftotext`).
 - **Both** = same item and price in both catalogs. **Copy to Fair / Copy to Product** makes an independent copy.
 - Order/invoice pickers show business items grouped by kit, then a "Craft Fair Catalog" group.
 
