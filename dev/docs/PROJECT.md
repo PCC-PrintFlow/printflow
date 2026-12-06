@@ -198,7 +198,7 @@ The owner now works in the **installed app**. The Claude artifact is a preview/t
   - Order History shows "Craft fair restock / own stock" and "Stock order" in the Invoiced column.
   - The printout and PDF say "CRAFT FAIR REPLENISHMENT" with "(custom request)" beside custom lines.
   - Switching a form with custom requests back to Customer order asks first, and removes them.
-- Test: `test_replenish.py`. `test_fi.py` needs `/tmp/deer-ridge.csv` (not in the repo) and fails without it.
+- Test: `test_replenish.py`. `test_fi.py` writes its own made-up sample-fair CSV (no real fair data in the repo).
 
 ### Supply Ordering (2026-11-22)
 - **Records → Supply Ordering:** every Bambu Lab and CookieCad PLA color (about 227) with an approximate swatch, grouped by supplier and finish line.
