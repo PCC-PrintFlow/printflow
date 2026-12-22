@@ -3255,7 +3255,7 @@
     };
   }
   // Fillable order form for customers: the Product Catalog with quantity and color boxes. Never
-  // includes prices, costs, product notes or customer part numbers.
+  // includes prices, costs or product notes. Customer part numbers show under the part # when set.
   function orderFormPdfDoc(){
     var byName = function(a,b){ return a.name.localeCompare(b.name); };
     var items = catalog.filter(isBusiness);
@@ -3267,7 +3267,7 @@
       n++;
       var desc = [{text:p.name, size:9.5}];
       if(p.isKit) desc.push({text:"Includes: "+kitContentsText(p), size:7.5, color:"#555555"});
-      rows.push([desc, p.part||"", {field:"qty_"+n, center:true}, {field:"color_"+n}]);
+      rows.push([desc, partCellParts(p.part, p.custPart), {field:"qty_"+n, center:true}, {field:"color_"+n}]);
     }
     if(kits.length){ section("KITS"); kits.forEach(item); if(singles.length) section("INDIVIDUAL PRODUCTS"); }
     singles.forEach(item);
